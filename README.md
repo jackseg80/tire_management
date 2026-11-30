@@ -1,6 +1,6 @@
 # TeslaMate Tire Management System
 
-A comprehensive tire tracking and performance analytics system for TeslaMate with automatic statistics calculation and Grafana visualization.
+A tire tracking and performance analytics system for TeslaMate: **physical tire sets**, usage periods, automatic statistics and a 15-panel Grafana dashboard.
 
 **[Version française ci-dessous](#système-de-gestion-des-pneus-pour-teslamate)**
 
@@ -11,599 +11,501 @@ A comprehensive tire tracking and performance analytics system for TeslaMate wit
 
 ## Features
 
-- **Track Unlimited Tire Sets** - Monitor summer, winter, and all-season tires
-- **Automatic Statistics** - Calculates performance from TeslaMate drive data
-- **Energy Consumption** - Track Wh/km with calibrated conversion factor
-- **Driving Efficiency** - Monitor efficiency percentage per tire set
-- **Temperature Correlation** - See how temperature affects performance
-- **Historical Comparison** - Compare tire sets over time
-- **Grafana Dashboard** - Visual analytics with 7+ panels
-- **Easy Tire Changes** - Simple SQL commands to switch tires
+- **Physical tire sets** - Track the tires you actually own (`physical_tire_sets`)
+- **Usage periods** - Track when each set was mounted (`tire_periods`), including re-mounting the same set across seasons
+- **Automatic statistics** - Calculated from TeslaMate drive data
+- **Consumption** - Wh/km with calibrated factor **162**, short trips excluded
+- **Efficiency** - Compared to the car's typical consumption (`cars.efficiency`, e.g. 189 Wh/km = 19 kWh/100 km)
+- **Temperature correlation** - See how temperature affects performance
+- **Historical comparison** - Compare sets and periods over time
+- **TPMS panels** - Current pressures and pressure history
+- **Alerts** - Low pressure and wrong-season tire alerts
+- **Multi-vehicle** - `$car_id` dashboard variable
+- **Migration** - Upgrade from the legacy `tire_sets` schema
 
 ## Screenshots
 
 ![Tire Management Dashboard](screenshots/dashboard.png)
 
-*Dashboard showing tire performance statistics, consumption, and efficiency*
+*Dashboard example (screenshot may predate the current 15-panel v2 layout)*
 
 ## Why This System?
 
-Unlike generic tire tracking, this system:
-- ✅ **Automatically calculates** statistics from your actual driving data
-- ✅ **Uses calibrated factor (162)** for accurate Model S 75D consumption
-- ✅ **Filters short trips** that skew consumption averages
-- ✅ **Preserves historical data** when importing from TeslaFi
-- ✅ **Updates seamlessly** with your TeslaMate installation
+- Correct counting: **3 physical sets** instead of **10 seasonal sets**
+- A set can be mounted several times and keep its lifetime statistics
+- Statistics are calculated automatically from your TeslaMate drives
+- Consumption is calibrated against real TeslaFi data
+- Efficiency is independent of battery ageing: it compares consumption, not range
 
 ## Quick Start
 
 ### Prerequisites
 
 - TeslaMate installed and running
-- PostgreSQL database access
+- PostgreSQL access (Docker)
 - Grafana (included with TeslaMate)
-- Docker (recommended)
 
-### Installation (5 minutes)
+### Installation
 
-1. **Install the database schema:**
+**Existing v1 installation** (tables `tire_sets`, `update_current_tire_stats`):
 
 ```bash
-# Find your PostgreSQL container
-docker ps | grep postgres
+docker exec -i teslamate-database-1 psql -U teslamate teslamate < migration_to_physical_sets.sql
+```
 
-# Install schema (replace container name if needed)
+**Fresh installation** (the migration assumes the legacy tables exist, so run both files):
+
+```bash
 docker exec -i teslamate-database-1 psql -U teslamate teslamate < tire_management.sql
+docker exec -i teslamate-database-1 psql -U teslamate teslamate < migration_to_physical_sets.sql
 ```
 
-2. **Add your tire data:**
+The migration keeps the old tables as `tire_sets_backup_pre_migration` and
+`tire_set_statistics_backup_pre_migration`.
 
-```bash
-docker exec -it teslamate-database-1 psql -U teslamate teslamate
-```
-
-Then paste:
+### Add your tires
 
 ```sql
--- Add a tire model
-INSERT INTO tire_models (brand, model, size, type) VALUES
-('Michelin', 'PilotSport 4', '245/45 R19 102V XL', 'Summer');
+-- 1. Tire model
+INSERT INTO tire_models (brand, model, tire_size, type)
+VALUES ('Michelin', 'PilotSport 4', '245/45 R19', 'Summer')
+RETURNING id;
 
--- Add your current tire set
-INSERT INTO tire_sets (car_id, name, tire_model_id, date_start) VALUES
-(1, 'Summer 2024', 1, '2024-03-20');
+-- 2. Physical set + first period
+SELECT add_new_tire_set(
+    'Michelin Summer #1',   -- physical set name
+    1,                      -- tire_model_id
+    'Été 2026',             -- period name
+    '2026-04-15',           -- mounting date
+    1200.00                 -- purchase price, optional
+);
 
--- Calculate statistics
-SELECT update_current_tire_stats();
-
--- Exit
-\q
+-- 3. Statistics
+SELECT update_tire_statistics();
 ```
 
-3. **Import Grafana dashboard:**
+### Import the dashboard
 
-- Open Grafana: `http://localhost:3000`
-- Go to **Dashboards** → **Import**
-- Upload `tire_dashboard.json`
-- Select **TeslaMate** data source
-- Click **Import**
-
-Done!
+1. Grafana → **Dashboards** → **Import**
+2. Upload `tire_dashboard.json`
+3. Select the **TeslaMate** datasource
+4. Import
 
 ## Dashboard Overview
 
-The Grafana dashboard includes:
+The v2 dashboard (title: **Gestion des Pneus V2**) contains 15 panels:
 
-1. **Overview Table** - All tire sets with key statistics
-2. **Distance Chart** - Total kilometers per tire set
-3. **Consumption Chart** - Average Wh/km per tire set
-4. **Current Tire Gauges** - Real-time stats for active tires
-5. **Summer vs Winter** - Performance comparison pie chart
-6. **Temperature Correlation** - See how weather affects consumption
-7. **Efficiency Tracking** - Monitor driving efficiency over time
+- Physical sets count, current period, total km, best efficiency
+- Current physical set km and wear thresholds
+- Pressure and season alerts
+- Current set details and all periods
+- Lifetime statistics per physical set
+- TPMS current pressures (gauge) and history
+- Consumption by tire type, summer/winter split
+- Historical comparison per set
 
-## 🔧 Usage
+Efficiency cells and the best-efficiency stat are colored:
+green ≥ 100 %, yellow 90–100 %, red < 90 %.
+The consumption chart shows a dashed reference line at 189 Wh/km.
 
-### Adding a New Tire Set
+## Usage
 
-When changing tires:
+### Remount an existing set (season change)
 
 ```sql
--- 1. Close the current tire set
-UPDATE tire_sets 
-SET date_end = CURRENT_DATE
-WHERE date_end IS NULL;
-
--- 2. Add the new tire set
-INSERT INTO tire_sets (car_id, name, tire_model_id, date_start)
-VALUES (1, 'Winter 2025-2026', 2, CURRENT_DATE);
-
--- 3. Update statistics
-SELECT update_current_tire_stats();
+SELECT remount_tire_set(
+    3,                  -- physical_set_id
+    'Été 2027',         -- new period name
+    '2027-04-10'        -- mounting date
+);
+SELECT update_tire_statistics();
 ```
 
-Or use the automated script:
+### Add new tires (same model)
+
+```sql
+SELECT add_new_tire_set(
+    'Goodyear Winter #2',
+    2,                  -- tire_model_id
+    'Hiver 2027-2028',
+    '2027-11-01',
+    900.00
+);
+```
+
+### Update statistics
 
 ```bash
 ./update_current_tire.sh
 ```
 
-### Updating Statistics
+Cron example (daily at 02:00):
 
-Statistics update automatically when you run:
-
-```bash
-./update_current_tire.sh
+```cron
+0 2 * * * /home/jack/teslamate/gestion_pneus/update_current_tire.sh >> /home/jack/tire_update.log 2>&1
 ```
 
-Or set up a cron job for automatic daily updates:
-
-```bash
-# Edit crontab
-crontab -e
-
-# Add this line (updates daily at 2 AM)
-0 2 * * * cd /path/to/teslamate && ./update_current_tire.sh >> tire_update.log 2>&1
-```
-
-### Viewing Statistics
+### View statistics
 
 ```sql
--- All tire sets
-SELECT * FROM tire_sets_with_stats ORDER BY date_start DESC;
+-- Physical sets
+SELECT * FROM physical_sets_with_stats ORDER BY id;
 
--- Current tire only
-SELECT * FROM tire_sets_with_stats WHERE date_end IS NULL;
+-- Periods
+SELECT * FROM tire_periods_with_stats ORDER BY date_start DESC;
 
--- Summer vs Winter comparison
-SELECT 
-    type,
-    AVG(consumption_wh_km) as avg_consumption,
-    AVG(efficiency_percent) as avg_efficiency
-FROM tire_sets_with_stats
-GROUP BY type;
+-- Current period
+SELECT * FROM tire_periods_with_stats WHERE is_active = true;
 ```
 
-## 📐 Database Schema
+## Database Schema
 
 ### Tables
 
-#### `tire_models`
-Tire specifications catalog
+| Table | Purpose |
+|---|---|
+| `tire_models` | Tire catalogue (brand, model, size, type) |
+| `physical_tire_sets` | The tires you own (purchase date, price, notes) |
+| `tire_periods` | When a physical set was mounted (`date_end = NULL` = active) |
+| `tire_set_statistics` | Statistics per usage period |
+| `physical_set_statistics` | Lifetime statistics per physical set |
 
-| Column | Type | Description |
-|--------|------|-------------|
-| id | SERIAL | Primary key |
-| brand | VARCHAR(50) | Tire brand (e.g., Michelin) |
-| model | VARCHAR(100) | Tire model (e.g., PilotSport 4) |
-| size | VARCHAR(30) | Tire size (e.g., 245/45 R19) |
-| type | VARCHAR(10) | Summer, Winter, All-Season |
+### Views
 
-#### `tire_sets`
-Tire installation periods
+- `physical_sets_with_stats` - physical sets + lifetime statistics
+- `tire_periods_with_stats` - periods + statistics + tire model
+- `current_tire_set`, `tire_stats_live`, `tire_history_stats` - auxiliary views
 
-| Column | Type | Description |
-|--------|------|-------------|
-| id | SERIAL | Primary key |
-| car_id | INTEGER | Reference to cars table |
-| name | VARCHAR(50) | Set name (e.g., "Summer 2024") |
-| tire_model_id | INTEGER | Reference to tire_models |
-| date_start | DATE | Installation date |
-| date_end | DATE | Removal date (NULL = active) |
+### Functions
 
-#### `tire_set_statistics`
-Calculated performance metrics (auto-populated)
+- `update_tire_statistics()` - Recalculates all periods and all physical sets
+- `add_new_tire_set(name, tire_model_id, period_name, date_start, price)` - Creates a physical set + first period
+- `remount_tire_set(physical_set_id, period_name, date_start)` - Closes the active period and mounts an existing set
 
-| Column | Type | Description |
-|--------|------|-------------|
-| tire_set_id | INTEGER | Reference to tire_sets |
-| kilometers | DECIMAL | Total distance driven |
-| consumption_wh_km | DECIMAL | Average Wh/km |
-| efficiency_percent | DECIMAL | Driving efficiency % |
-| temperature_avg | DECIMAL | Average temperature |
+## Technical Details
 
-#### `tire_sets_with_stats` (View)
-Complete tire information with statistics - use this for queries!
-
-### Function
-
-#### `update_current_tire_stats()`
-
-Recalculates statistics for active tire sets.
-
-**Features:**
-- Uses calibrated factor **162** for Model S 75D
-- Filters trips < 5 km to avoid outliers
-- Calculates true weighted average (not simple AVG)
-- Computes efficiency: `(distance / rated_range_used) × 100`
-- Only updates active tire sets (date_end = NULL)
-
-**Usage:**
-```sql
-SELECT update_current_tire_stats();
-```
-
-## ⚙️ Technical Details
-
-### Conversion Factor: 162 (Why not 187.5?)
-
-The factor **162** is calibrated for Tesla Model S 75D using TeslaMate's `ideal_range_km` values.
-
-**Why 162?**
-- Theoretical: 75 kWh ÷ 400 km = 187.5 Wh/km
-- But TeslaMate uses EPA range estimates, not actual battery capacity
-- Calibrated against real TeslaFi data:
-  - TeslaFi Summer 2024: **152 Wh/km** (reliable reference)
-  - TeslaMate with 187.5: **176 Wh/km** (+15% too high)
-  - TeslaMate with 162: **152 Wh/km** (perfect match!)
-
-**Formula:** `187.5 × (152/176) = 162`
-
-### Distance Filter: >= 5 km
-
-Short trips are excluded from consumption calculations because:
-- Battery preheating: 400-1000 Wh/km on 1-2 km trips
-- HVAC disproportionately high on short trips
-- These outliers significantly skew averages
-
-**Example:**
-- 1.0 km trip: 738 Wh/km (preheating)
-- 2.1 km trip: 1160 Wh/km (climate control)
-- 5.6 km trip: 426 Wh/km (still cold)
-- 10+ km trips: 140-200 Wh/km (normal)
-
-### Efficiency Calculation
-
-Based on Grafana's "Efficiency" dashboard formula:
-
-```
-efficiency = (distance_driven / rated_range_used) × 100
-```
-
-**Interpretation:**
-- 100% = Perfect efficiency (1 km driven = 1 km range used)
-- 85% = Good (typical summer)
-- 65% = Normal winter
-- <60% = Poor conditions (very cold, heavy traffic)
-
-## 🔍 Troubleshooting
-
-### Statistics not updating
-
-**Problem:** `update_current_tire_stats()` runs but values are 0 or NULL
-
-**Solutions:**
+### Consumption: factor 162
 
 ```sql
--- 1. Check if drives exist for tire period
-SELECT COUNT(*), MIN(start_date), MAX(start_date)
-FROM drives 
-WHERE car_id = 1 
-  AND start_date >= '2024-01-01';
+consumption_wh_km = SUM((start_ideal_range_km - end_ideal_range_km) * 162) / SUM(distance)
+```
 
--- 2. Verify tire dates
-SELECT name, date_start, date_end 
-FROM tire_sets 
-ORDER BY date_start DESC;
+- Trips shorter than **5 km** are excluded (HVAC/preheating outliers)
+- The **162** factor is calibrated for the Model S 75D against TeslaFi data
+  (theoretical 187.5 Wh/km would overestimate consumption)
 
--- 3. Check for date overlap
--- Make sure tire dates overlap with drive dates
+### Efficiency: typical consumption
 
--- 4. Manually trigger update
-SELECT update_current_tire_stats();
+```sql
+efficiency_percent = (cars.efficiency * 1000 / consumption_wh_km) * 100
+```
+
+- `cars.efficiency` is the car's typical consumption in kWh/km
+- For the reference Model S 75D: `0.189 kWh/km` → **189 Wh/km = 19 kWh/100 km**
+- **100 %** = typical consumption; **> 100 %** = lower consumption (better)
+- Independent of battery ageing, which makes it suitable for comparing tires
+- If `cars.efficiency` is NULL, the function falls back to 187.5 Wh/km
+
+### Period boundaries
+
+`tire_periods.date_end` is **exclusive**: the next period starts on the same date,
+so every drive is counted exactly once (`d.start_date < tp.date_end`).
+
+## Troubleshooting
+
+### Statistics are 0 or NULL
+
+```sql
+-- Check that drives exist and overlap your periods
+SELECT COUNT(*), MIN(start_date), MAX(start_date) FROM drives WHERE car_id = 1;
+
+-- Recalculate
+SELECT update_tire_statistics();
 ```
 
 ### Dashboard shows "No Data"
 
-**Solutions:**
+1. Check the time range (top right) → try "Last 2 years"
+2. Check the datasource is **TeslaMate**
+3. Recalculate statistics
 
-1. **Check time range** - Click time picker (top right), try "Last 2 years"
-2. **Verify data source** - Dashboard settings → ensure "TeslaMate" is selected
-3. **Run statistics** - `SELECT update_current_tire_stats();`
-4. **Check query** - Edit panel → verify SQL queries are correct
+### Pressure alert shows "Pas de données TPMS"
 
-### Container name issues
-
-```bash
-# Find your actual container name
-docker ps | grep postgres
-
-# Common names:
-# - teslamate-database-1
-# - teslamate_database_1
-# - teslamate-postgres-1
-
-# Use correct name in commands
-docker exec -it YOUR_CONTAINER_NAME psql -U teslamate teslamate
-```
+No complete TPMS reading was found in the last 14 days. The alert does not show a
+false "OK" anymore.
 
 ### Wrong consumption values
 
-If your consumption seems off:
+- Check the 162 factor and the `>= 5 km` filter
+- Compare with TeslaMate's own drives/efficiency dashboard
 
-1. **Check conversion factor** - Factor 162 is calibrated for Model S 75D
-2. **Verify distance filter** - Should be >= 5 km
-3. **Compare with known good data** - Use TeslaFi or other source as reference
-4. **Check for outliers** - Look for extremely high consumption trips
+### "Function does not exist"
 
-```sql
--- Find potential outlier trips
-SELECT 
-    start_date,
-    distance,
-    (start_ideal_range_km - end_ideal_range_km) * 162 / distance as consumption
-FROM drives
-WHERE distance > 1
-  AND distance < 10
-ORDER BY consumption DESC
-LIMIT 10;
-```
+The v2 schema is not installed. For a fresh install run `tire_management.sql`
+then `migration_to_physical_sets.sql`; for an existing v1 run only the migration.
 
 ## Advanced Usage
 
-### Import Historical TeslaFi Data
-
-If you have historical data with known statistics:
-
-```sql
--- Method 1: Let function calculate from TeslaMate
-INSERT INTO tire_sets (car_id, name, tire_model_id, date_start, date_end)
-VALUES (1, 'Summer 2022', 1, '2022-06-01', '2022-11-15');
-SELECT update_current_tire_stats();
-
--- Method 2: Manually set statistics (preserve TeslaFi data)
-INSERT INTO tire_set_statistics (tire_set_id, kilometers, consumption_wh_km, efficiency_percent)
-VALUES (1, 6221, 167, 75.9)
-ON CONFLICT (tire_set_id) DO UPDATE 
-SET kilometers = EXCLUDED.kilometers,
-    consumption_wh_km = EXCLUDED.consumption_wh_km,
-    efficiency_percent = EXCLUDED.efficiency_percent;
-```
-
-### Backup and Restore
+### Backup tire data only
 
 ```bash
-# Full backup
-docker exec teslamate-database-1 pg_dump -U teslamate teslamate | gzip > teslamate_backup_$(date +%Y%m%d).sql.gz
-
-# Tire data only backup
-docker exec teslamate-database-1 pg_dump -U teslamate -d teslamate -t tire_models -t tire_sets -t tire_set_statistics > tire_backup.sql
-
-# Restore
-gunzip -c teslamate_backup_20241120.sql.gz | docker exec -i teslamate-database-1 psql -U teslamate teslamate
+docker exec teslamate-database-1 pg_dump -U teslamate -d teslamate \
+  -t tire_models -t physical_tire_sets -t tire_periods \
+  -t tire_set_statistics -t physical_set_statistics \
+  > backup_pneus_$(date +%Y%m%d).sql
 ```
 
-### Custom Queries
+### Custom query: km per period
 
 ```sql
--- Monthly consumption trend
-SELECT 
-    DATE_TRUNC('month', d.start_date) as month,
-    AVG((d.start_ideal_range_km - d.end_ideal_range_km) * 162 / d.distance) as avg_consumption
-FROM drives d
-JOIN tire_sets ts ON d.start_date >= ts.date_start 
-    AND (ts.date_end IS NULL OR d.start_date <= ts.date_end)
-WHERE d.distance >= 5
-GROUP BY 1
-ORDER BY 1 DESC;
-
--- Tire wear analysis
-SELECT 
-    name,
-    date_end - date_start as days_used,
-    kilometers,
-    ROUND(kilometers / (date_end - date_start + 1), 2) as km_per_day
-FROM tire_sets_with_stats
-WHERE date_end IS NOT NULL
-ORDER BY km_per_day DESC;
+SELECT
+    physical_set_name,
+    period_name,
+    date_start,
+    date_end,
+    ROUND(kilometers, 0) AS km,
+    ROUND(consumption_wh_km, 1) AS wh_km,
+    ROUND(efficiency_percent, 1) AS efficiency_pct
+FROM tire_periods_with_stats
+ORDER BY date_start DESC;
 ```
 
 ## Contributing
 
-Contributions are welcome! Please:
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
+Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT License - See [LICENSE](LICENSE) file for details
+MIT License - See [LICENSE](LICENSE).
 
 ## Acknowledgments
 
-- [TeslaMate](https://github.com/teslamate-org/teslamate) - The amazing Tesla data logger
-- TeslaMate community for feature requests and feedback
-- Contributors who helped test and improve the system
+- [TeslaMate](https://github.com/teslamate-org/teslamate)
+- TeslaMate community
+- Contributors who tested and improved the system
 
 ## Support
 
-- **Bug Reports:** [Open an issue](https://github.com/jackseg80/teslamate-tire-management/issues)
-- **Feature Requests:** [Open an issue](https://github.com/jackseg80/teslamate-tire-management/issues)
-- **Questions:** [Discussions](https://github.com/jackseg80/teslamate-tire-management/discussions)
+- **Bug reports / feature requests:** [open an issue](https://github.com/jackseg80/teslamate-tire-management/issues)
 
 ---
 
 # Système de Gestion des Pneus pour TeslaMate
 
-Un système complet de suivi et d'analyse des performances des pneus pour TeslaMate avec calcul automatique des statistiques et visualisation Grafana.
+Suivi et analyse des pneus pour TeslaMate : **sets physiques**, périodes de montage, statistiques automatiques et dashboard Grafana 15 panneaux.
 
 ## Fonctionnalités
 
-- **Suivi Illimité de Pneus** - Gérez vos pneus été, hiver et toutes saisons
-- **Statistiques Automatiques** - Calcul depuis vos données de conduite TeslaMate
-- **Consommation d'Énergie** - Suivi en Wh/km avec facteur de conversion calibré
-- **Efficacité de Conduite** - Surveillance du pourcentage d'efficacité par jeu
-- **Corrélation Température** - Impact de la température sur les performances
-- **Comparaison Historique** - Comparez les jeux de pneus dans le temps
-- **Dashboard Grafana** - Analytics visuels avec plus de 7 panels
-- **Changements Faciles** - Commandes SQL simples pour changer de pneus
+- **Sets physiques** - Les pneus que vous possédez réellement
+- **Périodes d'utilisation** - Quand chaque set a été monté, y compris les remontages saisonniers
+- **Statistiques automatiques** - Calculées depuis les trajets TeslaMate
+- **Consommation** - Wh/km avec facteur calibré **162**, trajets courts exclus
+- **Efficacité** - Comparée à la consommation typique de la voiture (`cars.efficiency`, ex. 189 Wh/km = 19 kWh/100 km)
+- **Température** - Corrélation avec la température extérieure
+- **Comparaison historique** - Entre sets et périodes
+- **TPMS** - Pressions actuelles et historique
+- **Alertes** - Pression basse et pneus hors saison
+- **Multi-véhicule** - Variable `$car_id`
+- **Migration** - Depuis l'ancien schéma `tire_sets`
 
-## Démarrage Rapide
+## Démarrage rapide
 
-### Prérequis
+### Installation
 
-- TeslaMate installé et fonctionnel
-- Accès à la base PostgreSQL
-- Grafana (inclus avec TeslaMate)
-- Docker (recommandé)
-
-### Installation (5 minutes)
-
-1. **Installer le schéma de base de données :**
+**Installation existante v1** (tables `tire_sets`, `update_current_tire_stats`) :
 
 ```bash
-# Trouver votre conteneur PostgreSQL
-docker ps | grep postgres
+docker exec -i teslamate-database-1 psql -U teslamate teslamate < migration_to_physical_sets.sql
+```
 
-# Installer le schéma (remplacer le nom si nécessaire)
+**Installation neuve** (la migration suppose les tables v1 existantes, lancez les deux) :
+
+```bash
 docker exec -i teslamate-database-1 psql -U teslamate teslamate < tire_management.sql
+docker exec -i teslamate-database-1 psql -U teslamate teslamate < migration_to_physical_sets.sql
 ```
 
-2. **Ajouter vos données de pneus :**
+Les anciennes tables sont conservées en `tire_sets_backup_pre_migration` et
+`tire_set_statistics_backup_pre_migration`.
 
-```bash
-docker exec -it teslamate-database-1 psql -U teslamate teslamate
-```
-
-Puis coller :
+### Ajouter vos pneus
 
 ```sql
--- Ajouter un modèle de pneu
-INSERT INTO tire_models (brand, model, size, type) VALUES
-('Michelin', 'PilotSport 4', '245/45 R19 102V XL', 'Summer');
+-- 1. Modèle
+INSERT INTO tire_models (brand, model, tire_size, type)
+VALUES ('Michelin', 'PilotSport 4', '245/45 R19', 'Summer')
+RETURNING id;
 
--- Ajouter votre jeu actuel
-INSERT INTO tire_sets (car_id, name, tire_model_id, date_start) VALUES
-(1, 'Été 2024', 1, '2024-03-20');
+-- 2. Set physique + première période
+SELECT add_new_tire_set(
+    'Michelin Summer #1',
+    1,                      -- tire_model_id
+    'Été 2026',
+    '2026-04-15',
+    1200.00                 -- prix, optionnel
+);
 
--- Calculer les statistiques
-SELECT update_current_tire_stats();
-
--- Quitter
-\q
+-- 3. Statistiques
+SELECT update_tire_statistics();
 ```
 
-3. **Importer le dashboard Grafana :**
+### Importer le dashboard
 
-- Ouvrir Grafana : `http://localhost:3000`
-- Aller dans **Dashboards** → **Import**
-- Télécharger `tire_dashboard.json`
-- Sélectionner la source **TeslaMate**
-- Cliquer sur **Import**
+1. Grafana → **Dashboards** → **Import**
+2. Charger `tire_dashboard.json`
+3. Choisir la source **TeslaMate**
+4. Importer
 
-Terminé !
+## Dashboard
 
-## 🔧 Utilisation
+Le dashboard **Gestion des Pneus V2** contient 15 panneaux :
 
-### Ajouter un Nouveau Jeu de Pneus
+- Sets physiques, période actuelle, km total, meilleure efficacité
+- Km cumulés du set physique actif et seuils d'usure
+- Alertes pression et saison
+- Détail du set actuel et de toutes les périodes
+- Statistiques cumulées par set physique
+- Pressions TPMS actuelles (jauge) et historique
+- Consommation par type, répartition été/hiver
+- Comparaison historique par set
 
-Lors d'un changement de pneus :
+Les cellules « Efficacité % » sont colorées : vert ≥ 100 %, jaune 90–100 %,
+rouge < 90 %. Le graphique de consommation affiche une ligne de référence à
+189 Wh/km.
+
+## Utilisation
+
+### Remonter un set existant
 
 ```sql
--- 1. Fermer le jeu actuel
-UPDATE tire_sets 
-SET date_end = CURRENT_DATE
-WHERE date_end IS NULL;
-
--- 2. Ajouter le nouveau jeu
-INSERT INTO tire_sets (car_id, name, tire_model_id, date_start)
-VALUES (1, 'Hiver 2025-2026', 2, CURRENT_DATE);
-
--- 3. Mettre à jour les statistiques
-SELECT update_current_tire_stats();
+SELECT remount_tire_set(3, 'Été 2027', '2027-04-10');
+SELECT update_tire_statistics();
 ```
 
-Ou utiliser le script automatisé :
+### Nouveaux pneus (même modèle)
+
+```sql
+SELECT add_new_tire_set(
+    'Goodyear Winter #2',
+    2,
+    'Hiver 2027-2028',
+    '2027-11-01',
+    900.00
+);
+```
+
+### Mettre à jour les statistiques
 
 ```bash
 ./update_current_tire.sh
 ```
 
-### Mise à Jour des Statistiques
+Cron quotidien à 2h :
 
-Les statistiques se mettent à jour automatiquement :
-
-```bash
-./update_current_tire.sh
+```cron
+0 2 * * * /home/jack/teslamate/gestion_pneus/update_current_tire.sh >> /home/jack/tire_update.log 2>&1
 ```
 
-Ou configurez un cron pour une mise à jour quotidienne automatique :
+## Schéma de base de données
 
-```bash
-# Éditer crontab
-crontab -e
+### Tables
 
-# Ajouter cette ligne (mise à jour tous les jours à 2h)
-0 2 * * * cd /chemin/vers/teslamate && ./update_current_tire.sh >> tire_update.log 2>&1
+| Table | Rôle |
+|---|---|
+| `tire_models` | Catalogue des modèles (marque, modèle, taille, type) |
+| `physical_tire_sets` | Les pneus physiques que vous possédez |
+| `tire_periods` | Périodes de montage (`date_end = NULL` = actif) |
+| `tire_set_statistics` | Statistiques par période |
+| `physical_set_statistics` | Statistiques cumulées par set physique |
+
+### Vues
+
+- `physical_sets_with_stats` - sets physiques + stats cumulées
+- `tire_periods_with_stats` - périodes + stats + modèle
+- `current_tire_set`, `tire_stats_live`, `tire_history_stats` - vues auxiliaires
+
+### Fonctions
+
+- `update_tire_statistics()` - Recalcule toutes les périodes et tous les sets
+- `add_new_tire_set(...)` - Crée un set physique + sa première période
+- `remount_tire_set(...)` - Clôture la période active et remonte un set existant
+
+## Détails techniques
+
+### Consommation : facteur 162
+
+```sql
+consumption_wh_km = SUM((start_ideal_range_km - end_ideal_range_km) * 162) / SUM(distance)
 ```
 
-## Schéma de Base de Données
+- Les trajets de moins de **5 km** sont exclus
+- Le facteur **162** est calibré pour la Model S 75D d'après TeslaFi
+  (le théorique 187.5 Wh/km surestime la consommation)
 
-### Tables Principales
+### Efficacité : consommation typique
 
-- **`tire_models`** - Catalogue des spécifications de pneus
-- **`tire_sets`** - Périodes d'installation des pneus
-- **`tire_set_statistics`** - Métriques de performance (auto-calculées)
-- **`tire_sets_with_stats`** - Vue complète (à utiliser pour les requêtes)
+```sql
+efficiency_percent = (cars.efficiency * 1000 / consumption_wh_km) * 100
+```
 
-### Fonction
+- `cars.efficiency` est la consommation typique de la voiture en kWh/km
+- Pour la Model S 75D de référence : `0,189 kWh/km` → **189 Wh/km = 19 kWh/100 km**
+- **100 %** = consommation typique ; **> 100 %** = consommation plus basse (mieux)
+- Indépendant du vieillissement de la batterie, donc adapté à la comparaison des pneus
+- Si `cars.efficiency` est NULL, repli sur 187.5 Wh/km
 
-**`update_current_tire_stats()`** - Recalcule les statistiques pour les jeux actifs
+### Bornes des périodes
 
-## Détails Techniques
-
-### Facteur de Conversion : 162
-
-Le facteur **162** est calibré pour Tesla Model S 75D.
-
-**Pourquoi 162 et pas 187.5 ?**
-- Théorique : 75 kWh ÷ 400 km = 187.5 Wh/km
-- TeslaMate utilise les estimations EPA, pas la capacité réelle
-- Calibré sur données TeslaFi réelles :
-  - TeslaFi Été 2024 : **152 Wh/km** (référence fiable)
-  - TeslaMate avec 187.5 : **176 Wh/km** (+15% trop élevé)
-  - TeslaMate avec 162 : **152 Wh/km** (parfait !)
-
-### Filtre Distance : >= 5 km
-
-Les trajets courts sont exclus car :
-- Préchauffage batterie : 400-1000 Wh/km sur 1-2 km
-- Climatisation disproportionnée sur trajets courts
-- Ces valeurs extrêmes faussent les moyennes
+`tire_periods.date_end` est **exclusif** : la période suivante commence le même
+jour, donc chaque trajet est compté une seule fois (`d.start_date < tp.date_end`).
 
 ## Dépannage
 
-### Statistiques non mises à jour
+### Statistiques à 0 ou NULL
 
 ```sql
--- Vérifier les trajets dans la période
-SELECT COUNT(*), MIN(start_date), MAX(start_date)
-FROM drives WHERE car_id = 1 AND start_date >= '2024-01-01';
+-- Vérifier les trajets et leur chevauchement avec les périodes
+SELECT COUNT(*), MIN(start_date), MAX(start_date) FROM drives WHERE car_id = 1;
 
--- Vérifier les dates des pneus
-SELECT name, date_start, date_end FROM tire_sets ORDER BY date_start DESC;
-
--- Relancer la mise à jour
-SELECT update_current_tire_stats();
+-- Recalculer
+SELECT update_tire_statistics();
 ```
 
-### Dashboard affiche "No Data"
+### Dashboard « No Data »
 
-1. Vérifier la plage temporelle (en haut à droite)
-2. Vérifier la source de données
-3. Exécuter `SELECT update_current_tire_stats();`
+1. Vérifier la plage temporelle
+2. Vérifier la source **TeslaMate**
+3. Recalculer les statistiques
+
+### Alerte pression « Pas de données TPMS »
+
+Aucune lecture TPMS complète trouvée dans les 14 derniers jours. L'alerte
+n'affiche plus un faux « OK ».
+
+### « Function does not exist »
+
+Le schéma v2 n'est pas installé : `tire_management.sql` puis
+`migration_to_physical_sets.sql` pour une installation neuve, ou uniquement la
+migration si vous êtes déjà en v1.
+
+## Sauvegarde
+
+```bash
+docker exec teslamate-database-1 pg_dump -U teslamate -d teslamate \
+  -t tire_models -t physical_tire_sets -t tire_periods \
+  -t tire_set_statistics -t physical_set_statistics \
+  > backup_pneus_$(date +%Y%m%d).sql
+```
 
 ## Licence
 
-Licence MIT - Voir le fichier [LICENSE](LICENSE)
+Licence MIT - Voir [LICENSE](LICENSE).
 
 ## Remerciements
 
-- [TeslaMate](https://github.com/teslamate-org/teslamate) - L'excellent enregistreur de données Tesla
-- La communauté TeslaMate pour les demandes et retours
+- [TeslaMate](https://github.com/teslamate-org/teslamate)
+- La communauté TeslaMate
+- Les contributeurs qui ont testé et amélioré le système
 
 ---
 
