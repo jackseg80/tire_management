@@ -1,184 +1,360 @@
-# Quick Start Guide
+# Guide Rapide - Gestion des Pneus TeslaMate
 
-Get your TeslaMate Tire Management system running in **5 minutes**!
+Système opérationnel en **5 minutes** !
 
-## Prerequisites Check
+## ✅ Prérequis
 
-Before starting:
-- [x] TeslaMate installed and running
-- [x] Docker access
-- [x] Grafana accessible (usually http://localhost:3000)
+- [x] TeslaMate installé et fonctionnel
+- [x] Accès Docker
+- [x] Grafana accessible (`http://localhost:3000`)
 
-## Installation Steps
+## 🚀 Installation
 
-### Step 1: Find Your Database Container (30 seconds)
+### Étape 1 : Trouver le conteneur PostgreSQL (30 sec)
 
 ```bash
 docker ps | grep postgres
 ```
 
-Look for a container name like:
-- `teslamate-database-1` ✅
-- `teslamate_database_1`
-- `teslamate-postgres-1`
+Notez le nom du conteneur (ex: `teslamate-database-1`)
 
-### Step 2: Install Database Schema (1 minute)
+### Étape 2 : Installer le schéma (1 min)
 
 ```bash
-# Download files
-git clone https://github.com/jackseg80/teslamate-tire-management.git
-cd teslamate-tire-management
+# Cas 1 — vous avez déjà l'ancien système (tables tire_sets) : MIGRATION
+docker exec -i teslamate-database-1 psql -U teslamate teslamate < migration_to_physical_sets.sql
 
-# Install schema (replace container name if different)
+# Cas 2 — installation neuve : schéma de base puis migration v2
 docker exec -i teslamate-database-1 psql -U teslamate teslamate < tire_management.sql
+docker exec -i teslamate-database-1 psql -U teslamate teslamate < migration_to_physical_sets.sql
 ```
 
-**Expected output:** Several `CREATE TABLE` and `CREATE FUNCTION` messages.
+Le dashboard `tire_dashboard.json` nécessite le schéma v2 (physical_tire_sets /
+tire_periods), donc la migration est obligatoire dans les deux cas.
 
-### Step 3: Add Your First Tire Set (2 minutes)
+**Sortie attendue :** Messages `CREATE TABLE`, `CREATE FUNCTION`, `NOTICE: Created physical set...`
+
+### Étape 3 : Ajouter vos pneus (2 min)
+
+#### Option A : Migration automatique effectuée
+
+Si vous avez lancé la migration, vos données sont déjà là ! Vérifiez :
 
 ```bash
-# Open PostgreSQL
+docker exec teslamate-database-1 psql -U teslamate teslamate -c "SELECT * FROM physical_sets_with_stats;"
+```
+
+#### Option B : Nouvelle installation
+
+```bash
 docker exec -it teslamate-database-1 psql -U teslamate teslamate
 ```
 
-Then paste this (customize with your data):
+Puis coller (adaptez à vos pneus) :
 
 ```sql
--- Add your tire model
-INSERT INTO tire_models (brand, model, size, type) VALUES
-('Michelin', 'PilotSport 4', '245/45 R19 102V XL', 'Summer');
+-- 1. Ajouter le modèle de pneu
+INSERT INTO tire_models (brand, model, tire_size, type) VALUES
+('Michelin', 'PilotSport 4', '245/45 R19', 'Summer');
 
--- Add your current tire set
--- Change the date to when you installed these tires
-INSERT INTO tire_sets (car_id, name, tire_model_id, date_start) VALUES
-(1, 'My Summer Tires', 1, '2024-03-20');
+-- 2. Créer le set physique
+SELECT add_new_tire_set(
+    'Michelin Summer #1',           -- Nom du set physique
+    1,                              -- ID du tire_model (ci-dessus)
+    'Été 2024',                     -- Nom de la période actuelle
+    '2024-03-20',                   -- Date de montage
+    1200.00                         -- Prix (optionnel, ou NULL)
+);
 
--- Calculate statistics
-SELECT update_current_tire_stats();
+-- 3. Calculer les stats
+SELECT update_tire_statistics();
+
+-- 4. Vérifier
+SELECT * FROM physical_sets_with_stats;
+
+-- 5. Quitter
+\q
 ```
 
-You should see: `(1 row)` confirming the update.
+### Étape 4 : Importer le dashboard Grafana (1 min)
 
-Type `\q` to exit.
+1. Ouvrir Grafana : `http://localhost:3000`
+2. **☰** → **Dashboards** → **Import**
+3. **Upload JSON file**
+4. Sélectionner `tire_dashboard.json`
+5. Choisir la source **TeslaMate**
+6. Cliquer **Import**
 
-### Step 4: Import Grafana Dashboard (1 minute)
+### Étape 5 : Vérifier (30 sec)
 
-1. Open Grafana: http://localhost:3000
-2. Click **☰** → **Dashboards** → **Import**
-3. Click **Upload JSON file**
-4. Select `tire_dashboard.json`
-5. Choose **TeslaMate** as data source
-6. Click **Import**
+Le dashboard affiche maintenant :
+- ✅ **Sets Total** : Nombre de sets physiques (ex: 3)
+- ✅ **Set Actuel** : Votre période active (ex: "Hiver 2025-2026")
+- ✅ Tableau avec toutes les périodes
+- ✅ Graphiques de consommation
 
-### Step 5: Verify Everything Works (30 seconds)
+## 🎉 Terminé !
 
-Your dashboard should now show:
-- ✅ Your tire set in the overview table
-- ✅ Distance, consumption, and efficiency gauges
-- ✅ Charts with your tire data
+Votre système de gestion des pneus est opérationnel !
 
-## 🎉 Success!
+## 📝 Utilisation Courante
 
-You're all set! Your tire management system is now tracking your tire performance.
+### Changement de saison (remonter pneus existants)
 
-## What Now?
-
-### Add Historical Tire Data
-
-If you want to track previous tire sets:
+Au printemps, vous remontez vos pneus d'été :
 
 ```sql
--- Example: Add your winter tires from last year
-INSERT INTO tire_models (brand, model, size, type) VALUES
-('Goodyear', 'UltraGrip Performance+', '245/45 R19 102V XL', 'Winter');
-
-INSERT INTO tire_sets (car_id, name, tire_model_id, date_start, date_end) VALUES
-(1, 'Winter 2023-2024', 2, '2023-11-15', '2024-03-20');
-
-SELECT update_current_tire_stats();
+-- Méthode simple avec fonction helper
+SELECT remount_tire_set(
+    3,                  -- ID du set physique (voir ci-dessous)
+    'Été 2026',         -- Nom de la nouvelle période
+    '2026-04-15'        -- Date de montage
+);
 ```
 
-### Automate Statistics Updates
+**Comment trouver l'ID du set physique ?**
 
-Set up automatic daily updates:
+```sql
+SELECT id, name, tire_model, is_currently_active
+FROM physical_sets_with_stats;
+```
+
+Résultat exemple :
+```
+ id |         name          |     tire_model      | is_currently_active
+----+-----------------------+---------------------+---------------------
+  1 | Michelin Summer #1    | PilotSport 3        | f
+  2 | Goodyear Winter #1    | UltraGrip Perf +    | t  ← Actuellement monté
+  3 | Hankook Summer #1     | Ventus iOn S IK01   | f
+```
+
+Vous voulez remonter le set #3 (Hankook).
+
+### Nouveaux pneus (même modèle)
+
+Vous achetez de nouveaux Goodyear identiques car les anciens sont usés :
+
+```sql
+SELECT add_new_tire_set(
+    'Goodyear Winter #2',           -- Nouveau nom (#2 car c'est le 2e set)
+    2,                              -- tire_model_id des Goodyear
+    'Hiver 2026-2027',              -- Première période
+    '2026-11-01',                   -- Date d'achat
+    900.00                          -- Prix
+);
+```
+
+### Nouveau modèle de pneu
+
+Vous passez à des Pirelli :
+
+```sql
+-- 1. Créer le nouveau modèle
+INSERT INTO tire_models (brand, model, tire_size, type)
+VALUES ('Pirelli', 'Winter Sottozero 3', '245/45 R19', 'Winter')
+RETURNING id;  -- Notez l'ID retourné (ex: 4)
+
+-- 2. Créer le set physique
+SELECT add_new_tire_set(
+    'Pirelli Winter #1',
+    4,                              -- ID du nouveau tire_model
+    'Hiver 2026-2027',
+    CURRENT_DATE,
+    950.00
+);
+```
+
+## 🔧 Maintenance
+
+### Mise à jour automatique des statistiques
+
+Créer un cron job :
 
 ```bash
-# Make script executable
+# Rendre le script exécutable
 chmod +x update_current_tire.sh
 
-# Edit crontab
+# Éditer crontab
 crontab -e
 
-# Add this line (updates at 2 AM daily)
-0 2 * * * cd /path/to/teslamate-tire-management && ./update_current_tire.sh >> tire_update.log 2>&1
+# Ajouter cette ligne (mise à jour quotidienne à 2h)
+0 2 * * * cd /home/jack/teslamate/gestion_pneus && ./update_current_tire.sh >> tire_update.log 2>&1
 ```
 
-### Customize the Dashboard
+### Mise à jour manuelle
 
-In Grafana:
-- Click panel title → **Edit** to modify queries
-- **Dashboard settings** → adjust time ranges
-- Add new panels for custom metrics
-
-## Common Issues
-
-### Issue: "Container not found"
-
-**Solution:** Check your actual container name:
 ```bash
-docker ps | grep postgres
+./update_current_tire.sh
 ```
-Use the correct name in all commands.
 
-### Issue: "No data in dashboard"
+Ou directement :
 
-**Solutions:**
-1. Check time range (top right) - try "Last 2 years"
-2. Verify tire dates match your TeslaMate data
-3. Run: `SELECT update_current_tire_stats();`
-
-### Issue: "Statistics are 0 or NULL"
-
-**Solution:** Make sure your tire dates overlap with drive data:
 ```sql
--- Check drives exist
-SELECT COUNT(*), MIN(start_date), MAX(start_date) 
+SELECT update_tire_statistics();
+```
+
+## 🔍 Requêtes Utiles
+
+### Voir tous mes sets physiques
+
+```sql
+SELECT
+    name,
+    tire_model,
+    total_kilometers as km_total,
+    total_periods as nb_fois_monte,
+    ROUND(avg_consumption_wh_km, 1) as conso_moy,
+    is_currently_active as actif
+FROM physical_sets_with_stats
+ORDER BY id;
+```
+
+### Voir toutes mes périodes (historique détaillé)
+
+```sql
+SELECT
+    physical_set_name as set,
+    period_name as periode,
+    date_start,
+    date_end,
+    ROUND(kilometers, 0) as km,
+    ROUND(consumption_wh_km, 1) as wh_km
+FROM tire_periods_with_stats
+ORDER BY date_start DESC;
+```
+
+### Historique complet d'un set physique
+
+```sql
+-- Exemple : Historique des Goodyear Winter #1 (ID=2)
+SELECT
+    name as periode,
+    TO_CHAR(date_start, 'DD/MM/YYYY') as monte,
+    TO_CHAR(date_end, 'DD/MM/YYYY') as demonte,
+    ROUND(tss.kilometers, 0) as km
+FROM tire_periods tp
+LEFT JOIN tire_set_statistics tss ON tp.id = tss.tire_period_id
+WHERE tp.physical_set_id = 2
+ORDER BY date_start;
+```
+
+## 🆘 Problèmes Courants
+
+### "Container not found"
+
+```bash
+# Vérifier le nom exact
+docker ps | grep postgres
+
+# Utiliser le bon nom dans les commandes
+docker exec -it VOTRE_NOM_CONTAINER psql -U teslamate teslamate
+```
+
+### "No data" dans le dashboard
+
+1. **Vérifier la plage temporelle** (coin supérieur droit) → Essayer "Last 2 years"
+2. **Vérifier les dates des pneus** correspondent aux dates de conduite
+3. **Recalculer les stats** : `SELECT update_tire_statistics();`
+
+### Les statistiques sont à 0
+
+```sql
+-- Vérifier qu'il y a des trajets
+SELECT COUNT(*), MIN(start_date), MAX(start_date)
 FROM drives WHERE car_id = 1;
 
--- Check tire dates
-SELECT name, date_start, date_end FROM tire_sets;
+-- Vérifier les dates des périodes
+SELECT period_name, date_start, date_end
+FROM tire_periods_with_stats
+ORDER BY date_start DESC;
 ```
 
-If dates don't overlap, adjust tire dates accordingly.
+Les dates doivent se chevaucher !
 
-### Issue: "Function does not exist"
+### "Function does not exist"
 
-**Solution:** Schema wasn't installed properly. Re-run:
+Le schéma n'a pas été installé correctement :
+
 ```bash
+# Installation neuve
 docker exec -i teslamate-database-1 psql -U teslamate teslamate < tire_management.sql
+docker exec -i teslamate-database-1 psql -U teslamate teslamate < migration_to_physical_sets.sql
+
+# Ou, si vous êtes déjà en v1 (tire_sets)
+docker exec -i teslamate-database-1 psql -U teslamate teslamate < migration_to_physical_sets.sql
 ```
 
-## Next Steps
+## 💡 Astuces Pro
 
-Now that you're set up:
+1. **Notation** : Utilisez le champ `notes` pour documenter l'état des pneus
+   ```sql
+   UPDATE physical_tire_sets
+   SET notes = 'Usure 6mm, pression 2.5 bar'
+   WHERE id = 2;
+   ```
 
-1. **Read the [README](README.md)** for detailed documentation
-2. **Explore the dashboard** - try different time ranges
-3. **Add more tire history** if you have it
-4. **Set up automation** for hands-free operation
+2. **Prix** : Gardez une trace des coûts
+   ```sql
+   UPDATE physical_tire_sets
+   SET purchase_price = 850.00, purchase_date = '2022-12-01'
+   WHERE id = 2;
+   ```
 
-## Pro Tips
+3. **Comparaison** : Utilisez le dashboard pour comparer été/hiver
 
-- Run `./update_current_tire.sh` after each drive for real-time updates
-- Take notes in the tire set `notes` field for future reference
-- Compare summer vs winter performance in the dashboard
-- Use the temperature panels to understand consumption variations
+4. **Export données** : Backup régulier
+   ```bash
+   docker exec teslamate-database-1 pg_dump -U teslamate -d teslamate \
+     -t tire_models -t physical_tire_sets -t tire_periods -t tire_set_statistics \
+     > backup_pneus_$(date +%Y%m%d).sql
+   ```
+
+## 📊 Comprendre l'Architecture
+
+```
+TIRE_MODELS (catalogue)
+    ↓
+PHYSICAL_TIRE_SETS (vos pneus physiques)
+    ↓
+TIRE_PERIODS (quand ils étaient montés)
+    ↓
+TIRE_SET_STATISTICS (stats par période)
+
+PHYSICAL_SET_STATISTICS (stats totales)
+```
+
+**Exemple concret :**
+- Vous avez **3 sets physiques** de pneus
+- Set Goodyear Winter #1 a été monté **4 fois** (4 périodes)
+- Chaque période a ses propres stats
+- Le set physique a des stats **totales cumulées**
+
+## 📈 Comprendre l'Efficacité
+
+L'efficacité compare la consommation réelle à la consommation **typique de la
+voiture** (`cars.efficiency`, en kWh/km) :
+
+```
+efficacité = cars.efficiency × 1000 ÷ consommation_Wh/km × 100
+```
+
+- **100 %** = consommation typique (ex. 189 Wh/km = 19 kWh/100 km pour la Model S 75D)
+- **> 100 %** = consommation plus basse que la typique (été, conduite douce)
+- **< 100 %** = consommation plus élevée (hiver, autoroute, chauffage)
+
+Le graphique de consommation affiche une ligne pointillée à 189 Wh/km, et les
+cellules « Efficacité % » sont colorées : vert ≥ 100 %, jaune 90–100 %, rouge < 90 %.
+
+## 📚 Documentation Complète
+
+- [README.md](README.md) - Documentation détaillée
+- [tire_management.sql](tire_management.sql) - Schéma de base
+- [migration_to_physical_sets.sql](migration_to_physical_sets.sql) - Script de migration
+
+## ⏱️ Temps Total : ~5 minutes
+
+**Questions ?** Consultez le [README](README.md) !
 
 ---
 
-**Total Time:** ~5 minutes ⏱️
-
-**Questions?** Check the [README](README.md) or open an [issue](https://github.com/jackseg80/teslamate-tire-management/issues)!
-
-Happy tracking!
+**Bonne route avec vos nouveaux pneus ! 🚗💨**
