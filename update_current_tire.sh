@@ -1,83 +1,73 @@
 #!/bin/bash
 # ============================================================================
-# TeslaMate Tire Management - Update Script
+# TeslaMate Tire Management - Update Script (v2 - physical tire sets)
 # ============================================================================
-# Updates current tire statistics from TeslaMate drive data
-# Can be run manually or via cron job
+# Updates tire statistics from TeslaMate drive data.
+# Can be run manually or via cron.
+#
+# Usage:
+#   ./update_current_tire.sh
+#   POSTGRES_CONTAINER=my-db DB_USER=teslamate DB_NAME=teslamate ./update_current_tire.sh
 # ============================================================================
 
-set -e  # Exit on error
+set -e
 
-# Configuration
 CONTAINER_NAME="${POSTGRES_CONTAINER:-teslamate-database-1}"
 DB_USER="${DB_USER:-teslamate}"
 DB_NAME="${DB_NAME:-teslamate}"
 
-# Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
-NC='\033[0m' # No Color
+NC='\033[0m'
 
-# Display header
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo -e "${BLUE}🔄 TeslaMate Tire Management - Statistics Update${NC}"
+echo -e "${BLUE}🔄 Mise à jour des statistiques de pneus${NC}"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo ""
 
-# Check if container exists
 if ! docker ps | grep -q "$CONTAINER_NAME"; then
-    echo -e "${RED}❌ Container '$CONTAINER_NAME' not found or not running${NC}"
-    echo ""
-    echo "Available PostgreSQL containers:"
-    docker ps | grep postgres || echo "No PostgreSQL containers found"
-    echo ""
-    echo "Set the correct container name:"
-    echo "  export POSTGRES_CONTAINER=your_container_name"
+    echo -e "${RED}❌ Conteneur '$CONTAINER_NAME' introuvable${NC}"
+    echo "Définissez POSTGRES_CONTAINER avec le bon nom (ex: teslamate-database-1)."
     exit 1
 fi
 
-# Update statistics
-echo -e "${GREEN}✅ Updating tire statistics...${NC}"
+docker exec "$CONTAINER_NAME" psql -U "$DB_USER" -d "$DB_NAME" \
+    -c "SELECT update_tire_statistics();" > /dev/null
+
+echo -e "${GREEN}✅ Statistiques mises à jour${NC}"
 echo ""
-docker exec "$CONTAINER_NAME" psql -U "$DB_USER" -d "$DB_NAME" -c "SELECT update_current_tire_stats();" > /dev/null 2>&1
+echo "📊 Sets physiques :"
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+docker exec "$CONTAINER_NAME" psql -U "$DB_USER" -d "$DB_NAME" -c "
+SELECT
+    name AS \"Set Physique\",
+    tire_model AS \"Modèle\",
+    COALESCE(ROUND(total_kilometers::numeric, 0), 0) AS \"Km Total\",
+    total_periods AS \"Montages\",
+    COALESCE(ROUND(avg_consumption_wh_km::numeric, 1), 0) AS \"Wh/km\",
+    COALESCE(ROUND(avg_efficiency_percent::numeric, 1), 0) AS \"Eff %\",
+    CASE WHEN is_currently_active THEN '🟢 Actif' ELSE '⚪ Repos' END AS \"Status\"
+FROM physical_sets_with_stats
+ORDER BY is_currently_active DESC, id;
+"
 
-if [ $? -eq 0 ]; then
-    echo -e "${GREEN}✅ Statistics updated successfully!${NC}"
-    echo ""
-    echo "📊 Current Tire Status:"
-    echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-    
-    # Display current tire status
-    docker exec "$CONTAINER_NAME" psql -U "$DB_USER" -d "$DB_NAME" -c "
-    SELECT
-        ts.name AS \"Set\",
-        COALESCE(ROUND(tss.kilometers::numeric, 0), 0) AS \"Km\",
-        COALESCE(ROUND(tss.consumption_wh_km::numeric, 0), 0) AS \"wH/km\",
-        COALESCE(ROUND(tss.efficiency_percent::numeric, 1), 0) AS \"Eff%\",
-        CASE
-            WHEN ts.date_end IS NULL THEN '🟢 Actuel'
-            ELSE '⚪ Ancien'
-        END AS \"Status\"
-    FROM tire_sets ts
-    LEFT JOIN tire_set_statistics tss ON ts.id = tss.tire_set_id
-    WHERE ts.car_id = 1
-    ORDER BY ts.date_start DESC
-    LIMIT 4;
-    "
-    
-    echo ""
-    echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-    echo -e "${GREEN}✅ Dashboard Grafana is up to date!${NC}"
-    echo ""
-else
-    echo -e "${RED}❌ Error updating statistics${NC}"
-    echo ""
-    echo "Troubleshooting:"
-    echo "1. Check container name: docker ps | grep postgres"
-    echo "2. Verify database connection"
-    echo "3. Check logs: docker logs $CONTAINER_NAME"
-    exit 1
-fi
+echo ""
+echo "📅 Période actuelle :"
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+docker exec "$CONTAINER_NAME" psql -U "$DB_USER" -d "$DB_NAME" -c "
+SELECT
+    period_name AS \"Période\",
+    physical_set_name AS \"Set\",
+    TO_CHAR(date_start, 'DD/MM/YYYY') AS \"Monté le\",
+    COALESCE(ROUND(kilometers::numeric, 0), 0) AS \"Km\",
+    COALESCE(ROUND(consumption_wh_km::numeric, 1), 0) AS \"Wh/km\",
+    COALESCE(ROUND(efficiency_percent::numeric, 1), 0) AS \"Eff %\"
+FROM tire_periods_with_stats
+WHERE is_active = true;
+"
+
+echo ""
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo -e "${GREEN}✅ Dashboard Grafana est à jour${NC}"
+echo ""
