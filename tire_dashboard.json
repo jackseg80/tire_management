@@ -18,96 +18,33 @@
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
-  "id": 43,
-  "links": [],
+  "id": 27,
+  "links": [
+    {
+      "icon": "dashboard",
+      "tags": [],
+      "title": "TeslaMate",
+      "tooltip": "",
+      "type": "link",
+      "url": "${base_url:raw}"
+    },
+    {
+      "asDropdown": true,
+      "icon": "external link",
+      "tags": [
+        "tesla"
+      ],
+      "title": "Dashboards",
+      "type": "dashboards"
+    }
+  ],
   "panels": [
     {
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "PC98BA2F4D77E1A42"
       },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "thresholds"
-          },
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "blue",
-                "value": 0
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 3,
-        "w": 5,
-        "x": 0,
-        "y": 0
-      },
-      "id": 20,
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "percentChangeColorMode": "standard",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showPercentChange": false,
-        "text": {},
-        "textMode": "value_and_name",
-        "wideLayout": true
-      },
-      "pluginVersion": "12.1.1",
-      "targets": [
-        {
-          "datasource": {
-            "type": "grafana-postgresql-datasource",
-            "uid": "PC98BA2F4D77E1A42"
-          },
-          "editorMode": "code",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "SELECT COUNT(*) AS \"Sets Total\" FROM tire_sets WHERE car_id = 1;",
-          "refId": "A",
-          "sql": {
-            "columns": [
-              {
-                "parameters": [],
-                "type": "function"
-              }
-            ],
-            "groupBy": [
-              {
-                "property": {
-                  "type": "string"
-                },
-                "type": "groupBy"
-              }
-            ],
-            "limit": 50
-          }
-        }
-      ],
-      "title": "Sets de pneus",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "PC98BA2F4D77E1A42"
-      },
+      "description": "Période de montage en cours.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -127,9 +64,9 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 3,
-        "w": 4,
-        "x": 5,
+        "h": 4,
+        "w": 5,
+        "x": 0,
         "y": 0
       },
       "id": 21,
@@ -151,7 +88,7 @@
         "textMode": "value",
         "wideLayout": true
       },
-      "pluginVersion": "12.1.1",
+      "pluginVersion": "13.3.2",
       "targets": [
         {
           "datasource": {
@@ -160,7 +97,7 @@
           },
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT name FROM tire_sets WHERE car_id = 1 AND date_end IS NULL;",
+          "rawSql": "SELECT period_name AS name\nFROM tire_periods_with_stats\nWHERE date_end IS NULL AND car_id = $car_id\nORDER BY date_start DESC\nLIMIT 1;",
           "refId": "A"
         }
       ],
@@ -172,6 +109,90 @@
         "type": "grafana-postgresql-datasource",
         "uid": "PC98BA2F4D77E1A42"
       },
+      "description": "Nombre de sets physiques (jantes + pneus), et non de montages.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 2,
+        "x": 5,
+        "y": 0
+      },
+      "id": 20,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {},
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "PC98BA2F4D77E1A42"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS \"Sets Total\"\nFROM physical_tire_sets\nWHERE car_id = $car_id;",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": null,
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "PC98BA2F4D77E1A42"
+      },
+      "description": "Somme des kilomètres de toutes les périodes, tous sets confondus.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -191,9 +212,9 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 3,
-        "w": 5,
-        "x": 9,
+        "h": 4,
+        "w": 4,
+        "x": 7,
         "y": 0
       },
       "id": 22,
@@ -212,10 +233,10 @@
         },
         "showPercentChange": false,
         "text": {},
-        "textMode": "value_and_name",
+        "textMode": "value",
         "wideLayout": true
       },
-      "pluginVersion": "12.1.1",
+      "pluginVersion": "13.3.2",
       "targets": [
         {
           "datasource": {
@@ -224,7 +245,7 @@
           },
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT ROUND(SUM(kilometers), 0) AS \"Km\" FROM tire_set_statistics;",
+          "rawSql": "SELECT ROUND(SUM(tss.kilometers), 0) AS \"Km\"\nFROM tire_set_statistics tss\nJOIN tire_periods tp ON tp.id = tss.tire_period_id\nWHERE tp.car_id = $car_id;",
           "refId": "A"
         }
       ],
@@ -236,79 +257,7 @@
         "type": "grafana-postgresql-datasource",
         "uid": "PC98BA2F4D77E1A42"
       },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "thresholds"
-          },
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": 0
-              },
-              {
-                "color": "yellow",
-                "value": 75
-              },
-              {
-                "color": "green",
-                "value": 80
-              }
-            ]
-          },
-          "unit": "percent"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 3,
-        "w": 5,
-        "x": 14,
-        "y": 0
-      },
-      "id": 23,
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "percentChangeColorMode": "standard",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showPercentChange": false,
-        "text": {},
-        "textMode": "value_and_name",
-        "wideLayout": true
-      },
-      "pluginVersion": "12.1.1",
-      "targets": [
-        {
-          "datasource": {
-            "type": "grafana-postgresql-datasource",
-            "uid": "PC98BA2F4D77E1A42"
-          },
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "SELECT MAX(efficiency_percent) AS \"⚡ Meilleure Efficacité\" FROM tire_set_statistics;",
-          "refId": "A"
-        }
-      ],
-      "title": "Meilleure efficacité",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "PC98BA2F4D77E1A42"
-      },
+      "description": "Kilométrage cumulé du set physique actif, toutes saisons confondues (indicateur d'usure, seuils 25/35/38 000 km).",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -342,9 +291,9 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 3,
-        "w": 5,
-        "x": 19,
+        "h": 4,
+        "w": 3,
+        "x": 11,
         "y": 0
       },
       "id": 27,
@@ -363,10 +312,10 @@
         },
         "showPercentChange": false,
         "text": {},
-        "textMode": "value_and_name",
+        "textMode": "value",
         "wideLayout": true
       },
-      "pluginVersion": "12.1.1",
+      "pluginVersion": "13.3.2",
       "targets": [
         {
           "datasource": {
@@ -375,11 +324,11 @@
           },
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT ROUND(kilometers, 0) AS \"Km\" FROM tire_sets_with_stats WHERE date_end IS NULL;",
+          "rawSql": "SELECT ROUND(total_kilometers, 0) AS \"Km\"\nFROM physical_sets_with_stats\nWHERE is_currently_active = true AND car_id = $car_id\nORDER BY total_kilometers DESC\nLIMIT 1;",
           "refId": "A"
         }
       ],
-      "title": "Km set actuel",
+      "title": "Km cumulés",
       "type": "stat"
     },
     {
@@ -387,6 +336,81 @@
         "type": "grafana-postgresql-datasource",
         "uid": "PC98BA2F4D77E1A42"
       },
+      "description": "Efficacité = consommation typique de la voiture (189 Wh/km, soit 19 kWh/100 km) ÷ consommation réelle × 100. > 100 % = mieux que la conso typique.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": 0
+              },
+              {
+                "color": "yellow",
+                "value": 90
+              },
+              {
+                "color": "green",
+                "value": 100
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 14,
+        "y": 0
+      },
+      "id": 23,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {},
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "PC98BA2F4D77E1A42"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT MAX(tss.efficiency_percent) AS \"⚡ Meilleure efficacité\"\nFROM tire_set_statistics tss\nJOIN tire_periods tp ON tp.id = tss.tire_period_id\nWHERE tp.car_id = $car_id;",
+          "refId": "A"
+        }
+      ],
+      "title": null,
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "PC98BA2F4D77E1A42"
+      },
+      "description": "Dernière lecture TPMS complète (≤ 14 jours). Alerte si la roue la plus basse est sous 2,7 bar. Affiche « Pas de données » si aucune lecture.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -395,6 +419,10 @@
           "mappings": [
             {
               "options": {
+                "-1": {
+                  "color": "text",
+                  "text": "❓ Pas de données TPMS"
+                },
                 "0": {
                   "color": "green",
                   "text": "✅ Pression OK"
@@ -420,10 +448,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 3,
-        "w": 12,
-        "x": 0,
-        "y": 3
+        "h": 2,
+        "w": 5,
+        "x": 19,
+        "y": 0
       },
       "id": 25,
       "options": {
@@ -444,7 +472,7 @@
         "textMode": "value",
         "wideLayout": true
       },
-      "pluginVersion": "12.1.1",
+      "pluginVersion": "13.3.2",
       "targets": [
         {
           "datasource": {
@@ -453,11 +481,11 @@
           },
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n    CASE\n        WHEN AVG((tpms_pressure_fl + tpms_pressure_fr + tpms_pressure_rl + tpms_pressure_rr)/4) < 2.7\n        THEN 1\n        ELSE 0\n    END AS alert_level\nFROM positions \nWHERE car_id = 1 \n  AND date >= NOW() - INTERVAL '3 hours' \n  AND tpms_pressure_fl IS NOT NULL;",
+          "rawSql": "WITH latest AS (\n    SELECT tpms_pressure_fl, tpms_pressure_fr, tpms_pressure_rl, tpms_pressure_rr\n    FROM positions\n    WHERE car_id = $car_id\n      AND date >= NOW() - INTERVAL '14 days'\n      AND tpms_pressure_fl IS NOT NULL\n      AND tpms_pressure_fr IS NOT NULL\n      AND tpms_pressure_rl IS NOT NULL\n      AND tpms_pressure_rr IS NOT NULL\n    ORDER BY date DESC\n    LIMIT 1\n)\nSELECT COALESCE(\n    (SELECT CASE WHEN LEAST(tpms_pressure_fl, tpms_pressure_fr, tpms_pressure_rl, tpms_pressure_rr) < 2.7\n                 THEN 1 ELSE 0 END\n     FROM latest),\n    -1\n) AS alert_level;",
           "refId": "A"
         }
       ],
-      "title": "🔧 Alerte Pression",
+      "title": null,
       "type": "stat"
     },
     {
@@ -465,6 +493,7 @@
         "type": "grafana-postgresql-datasource",
         "uid": "PC98BA2F4D77E1A42"
       },
+      "description": "Signale des pneus été montés en hiver, ou des pneus hiver montés en été.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -479,11 +508,11 @@
                 },
                 "1": {
                   "color": "orange",
-                  "text": "❄️ Pneus d'hiver"
+                  "text": "⚠️ Pneus été en hiver"
                 },
                 "2": {
                   "color": "orange",
-                  "text": "☀️ Pneus d'été"
+                  "text": "⚠️ Pneus hiver en été"
                 }
               },
               "type": "value"
@@ -502,10 +531,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 3,
-        "w": 12,
-        "x": 12,
-        "y": 3
+        "h": 2,
+        "w": 5,
+        "x": 19,
+        "y": 2
       },
       "id": 26,
       "options": {
@@ -526,7 +555,7 @@
         "textMode": "value",
         "wideLayout": true
       },
-      "pluginVersion": "12.1.1",
+      "pluginVersion": "13.3.2",
       "targets": [
         {
           "datasource": {
@@ -535,11 +564,11 @@
           },
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n    CASE\n        WHEN EXTRACT(MONTH FROM CURRENT_DATE) IN (11,12,1,2,3) \n             AND (SELECT type FROM tire_sets_with_stats WHERE date_end IS NULL) = 'Summer'\n        THEN 1\n        WHEN EXTRACT(MONTH FROM CURRENT_DATE) IN (4,5,6,7,8,9,10) \n             AND (SELECT type FROM tire_sets_with_stats WHERE date_end IS NULL) = 'Winter'\n        THEN 2\n        ELSE 0\n    END AS alert_level;",
+          "rawSql": "SELECT\n    CASE\n        WHEN EXTRACT(MONTH FROM CURRENT_DATE) IN (11,12,1,2,3)\n             AND (SELECT type FROM tire_periods_with_stats\n                  WHERE date_end IS NULL AND car_id = $car_id\n                  ORDER BY date_start DESC LIMIT 1) = 'Summer'\n        THEN 1\n        WHEN EXTRACT(MONTH FROM CURRENT_DATE) IN (4,5,6,7,8,9,10)\n             AND (SELECT type FROM tire_periods_with_stats\n                  WHERE date_end IS NULL AND car_id = $car_id\n                  ORDER BY date_start DESC LIMIT 1) = 'Winter'\n        THEN 2\n        ELSE 0\n    END AS alert_level;",
           "refId": "A"
         }
       ],
-      "title": "🌡️ Alerte Saison",
+      "title": null,
       "type": "stat"
     },
     {
@@ -556,6 +585,9 @@
             "align": "left",
             "cellOptions": {
               "type": "auto"
+            },
+            "footer": {
+              "reducers": []
             },
             "inspect": false
           },
@@ -589,22 +621,15 @@
         "h": 4,
         "w": 24,
         "x": 0,
-        "y": 6
+        "y": 4
       },
       "id": 8,
       "options": {
         "cellHeight": "sm",
-        "footer": {
-          "countRows": false,
-          "fields": "",
-          "reducer": [
-            "sum"
-          ],
-          "show": false
-        },
-        "showHeader": true
+        "showHeader": true,
+        "zebraStriping": false
       },
-      "pluginVersion": "12.1.1",
+      "pluginVersion": "13.3.2",
       "targets": [
         {
           "datasource": {
@@ -613,7 +638,7 @@
           },
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n    name AS \"Set Actuel\",\n    brand || ' ' || model AS \"Modèle\",\n    type AS \"Type\",\n    tire_size AS \"Taille\",\n    TO_CHAR(date_start, 'DD/MM/YYYY') AS \"Monté le\",\n    (CURRENT_DATE - date_start) AS \"Durée\",\n    ROUND(kilometers, 0)::TEXT || ' km' AS \"Kilométrage\",\n    ROUND(consumption_wh_km, 0)::TEXT || ' wH/km' AS \"Consommation\",\n    ROUND(temperature_avg, 1)::TEXT || ' °C' AS \"Temp moy\"\nFROM tire_sets_with_stats\nWHERE date_end IS NULL;",
+          "rawSql": "SELECT\n    period_name AS \"Set Actuel\",\n    concat_ws(' ', brand, tire_model) AS \"Modèle\",\n    type AS \"Type\",\n    tire_size AS \"Taille\",\n    TO_CHAR(date_start, 'DD/MM/YYYY') AS \"Monté le\",\n    (CURRENT_DATE - date_start) AS \"Durée\",\n    ROUND(kilometers, 0)::TEXT || ' km' AS \"Kilométrage\",\n    ROUND(consumption_wh_km, 0)::TEXT || ' Wh/km' AS \"Consommation\",\n    ROUND(temperature_avg, 1)::TEXT || ' °C' AS \"Temp moy\"\nFROM tire_periods_with_stats\nWHERE date_end IS NULL AND car_id = $car_id\nORDER BY date_start DESC\nLIMIT 1;",
           "refId": "A"
         }
       ],
@@ -625,6 +650,7 @@
         "type": "grafana-postgresql-datasource",
         "uid": "PC98BA2F4D77E1A42"
       },
+      "description": "Efficacité = conso typique (189 Wh/km) ÷ conso réelle × 100. 100 % = 19 kWh/100 km.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -634,6 +660,9 @@
             "align": "center",
             "cellOptions": {
               "type": "auto"
+            },
+            "footer": {
+              "reducers": []
             },
             "inspect": false
           },
@@ -664,7 +693,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "wH/km"
+              "options": "Wh/km"
             },
             "properties": [
               {
@@ -731,12 +760,39 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Efficiency %"
+              "options": "Efficacité %"
             },
             "properties": [
               {
                 "id": "custom.width",
                 "value": 128
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "gradient",
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": 0
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 90
+                    },
+                    {
+                      "color": "green",
+                      "value": 100
+                    }
+                  ]
+                }
               }
             ]
           },
@@ -803,26 +859,19 @@
         ]
       },
       "gridPos": {
-        "h": 9,
+        "h": 12,
         "w": 24,
         "x": 0,
-        "y": 10
+        "y": 8
       },
       "id": 2,
       "options": {
         "cellHeight": "sm",
-        "footer": {
-          "countRows": false,
-          "fields": "",
-          "reducer": [
-            "sum"
-          ],
-          "show": false
-        },
         "showHeader": true,
-        "sortBy": []
+        "sortBy": [],
+        "zebraStriping": false
       },
-      "pluginVersion": "12.1.1",
+      "pluginVersion": "13.3.2",
       "targets": [
         {
           "datasource": {
@@ -831,7 +880,7 @@
           },
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n    name AS \"Name\",\n    brand || ' ' || model AS \"Tire Model\",\n    type AS \"Type\",\n    ROUND(temperature_avg, 1) AS \"Temp AVG (°C)\",\n    ROUND(consumption_wh_km, 0) AS \"wH/km\",\n    ROUND(efficiency_percent, 1) AS \"Efficiency %\",\n    ROUND(kilometers, 0) AS \"Kilometers\",\n    TO_CHAR(date_start, 'YYYY-MM-DD') AS \"Start Date\",\n    COALESCE(TO_CHAR(date_end, 'YYYY-MM-DD'), 'Actuel') AS \"End Date\",\n    CASE \n        WHEN date_end IS NULL THEN '🟢 Actif'\n        ELSE '⚪ Inactif'\n    END AS \"Status\"\nFROM tire_sets_with_stats\nORDER BY date_start DESC;",
+          "rawSql": "SELECT\n    period_name AS \"Name\",\n    concat_ws(' ', brand, tire_model) AS \"Tire Model\",\n    type AS \"Type\",\n    ROUND(temperature_avg, 1) AS \"Temp AVG (°C)\",\n    ROUND(consumption_wh_km, 0) AS \"Wh/km\",\n    ROUND(efficiency_percent, 1) AS \"Efficacité %\",\n    ROUND(kilometers, 0) AS \"Kilometers\",\n    TO_CHAR(date_start, 'YYYY-MM-DD') AS \"Start Date\",\n    COALESCE(TO_CHAR(date_end, 'YYYY-MM-DD'), 'Actuel') AS \"End Date\",\n    CASE WHEN date_end IS NULL THEN '🟢 Actif' ELSE '⚪ Inactif' END AS \"Status\"\nFROM tire_periods_with_stats\nWHERE car_id = $car_id\nORDER BY date_start DESC;",
           "refId": "A"
         }
       ],
@@ -843,6 +892,274 @@
         "type": "grafana-postgresql-datasource",
         "uid": "PC98BA2F4D77E1A42"
       },
+      "description": "Statistiques agrégées par set physique (toutes ses périodes de montage). Efficacité = conso typique (189 Wh/km) ÷ conso réelle × 100.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Wh/km Moy"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "gradient",
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 170
+                    },
+                    {
+                      "color": "orange",
+                      "value": 190
+                    },
+                    {
+                      "color": "red",
+                      "value": 200
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 94
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Efficacité %"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "gradient",
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": 0
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 90
+                    },
+                    {
+                      "color": "green",
+                      "value": 100
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Type",
+              "scope": "series"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 69
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Km Total",
+              "scope": "series"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 72
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Nb Montages",
+              "scope": "series"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 104
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Temp Moy (°C)",
+              "scope": "series"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "1ère Utilisation",
+              "scope": "series"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 112
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dernière Utilisation",
+              "scope": "series"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 143
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Set Physique",
+              "scope": "series"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 316
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Modèle",
+              "scope": "series"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 249
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 20
+      },
+      "id": 28,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "Status"
+          }
+        ],
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "PC98BA2F4D77E1A42"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\n    name AS \"Set Physique\",\n    concat_ws(' ', brand, tire_model) AS \"Modèle\",\n    type AS \"Type\",\n    ROUND(total_kilometers, 0) AS \"Km Total\",\n    total_periods AS \"Nb Montages\",\n    ROUND(avg_consumption_wh_km, 1) AS \"Wh/km Moy\",\n    ROUND(avg_efficiency_percent, 1) AS \"Efficacité %\",\n    ROUND(avg_temperature, 1) AS \"Temp Moy (°C)\",\n    TO_CHAR(first_use_date, 'DD/MM/YYYY') AS \"1ère Utilisation\",\n    TO_CHAR(last_use_date, 'DD/MM/YYYY') AS \"Dernière Utilisation\",\n    CASE WHEN is_currently_active THEN '🟢 Actif' ELSE '⚪ Au repos' END AS \"Status\"\nFROM physical_sets_with_stats\nWHERE car_id = $car_id\nORDER BY is_currently_active DESC, total_kilometers DESC;",
+          "refId": "A"
+        }
+      ],
+      "title": "📦 Sets physiques - statistiques cumulées",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "PC98BA2F4D77E1A42"
+      },
+      "description": "Dernière lecture complète des 4 capteurs (≤ 14 jours).",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -884,10 +1201,18 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 19
+        "y": 26
       },
       "id": 6,
       "options": {
+        "barShape": "flat",
+        "barWidthFactor": 0.5,
+        "effects": {
+          "barGlow": false,
+          "centerGlow": false,
+          "gradient": false
+        },
+        "endpointMarker": "point",
         "minVizHeight": 75,
         "minVizWidth": 75,
         "orientation": "auto",
@@ -898,14 +1223,19 @@
           "fields": "",
           "values": false
         },
+        "segmentCount": 1,
+        "segmentSpacing": 0.3,
+        "shape": "gauge",
         "showThresholdLabels": true,
         "showThresholdMarkers": true,
         "sizing": "auto",
+        "sparkline": false,
         "text": {
           "valueSize": 15
-        }
+        },
+        "textMode": "auto"
       },
-      "pluginVersion": "12.1.1",
+      "pluginVersion": "13.3.2",
       "targets": [
         {
           "datasource": {
@@ -914,7 +1244,7 @@
           },
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT \n    date AS time,\n    tpms_pressure_fl AS \"Avant Gauche (FL)\",\n    tpms_pressure_fr AS \"Avant Droit (FR)\",\n    tpms_pressure_rl AS \"Arrière Gauche (RL)\",\n    tpms_pressure_rr AS \"Arrière Droit (RR)\"\nFROM positions\nWHERE car_id = 1 \n  AND tpms_pressure_fl IS NOT NULL\n  AND date >= NOW() - INTERVAL '3 hours'\nORDER BY date DESC\nLIMIT 1;",
+          "rawSql": "SELECT\n    date AS time,\n    tpms_pressure_fl AS \"Avant Gauche (FL)\",\n    tpms_pressure_fr AS \"Avant Droit (FR)\",\n    tpms_pressure_rl AS \"Arrière Gauche (RL)\",\n    tpms_pressure_rr AS \"Arrière Droit (RR)\"\nFROM positions\nWHERE car_id = $car_id\n  AND date >= NOW() - INTERVAL '14 days'\n  AND tpms_pressure_fl IS NOT NULL\n  AND tpms_pressure_fr IS NOT NULL\n  AND tpms_pressure_rl IS NOT NULL\n  AND tpms_pressure_rr IS NOT NULL\nORDER BY date DESC\nLIMIT 1;",
           "refId": "A"
         }
       ],
@@ -926,6 +1256,7 @@
         "type": "grafana-postgresql-datasource",
         "uid": "PC98BA2F4D77E1A42"
       },
+      "description": "Moyenne horaire pour limiter le nombre de points.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -935,7 +1266,7 @@
             "axisBorderShow": false,
             "axisCenteredZero": false,
             "axisColorMode": "text",
-            "axisLabel": "Pression (bars)",
+            "axisLabel": "Pression (bar)",
             "axisPlacement": "auto",
             "barAlignment": 0,
             "barWidthFactor": 0.6,
@@ -955,6 +1286,7 @@
               "type": "linear"
             },
             "showPoints": "never",
+            "showValues": false,
             "spanNulls": true,
             "stacking": {
               "group": "A",
@@ -1045,7 +1377,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 19
+        "y": 26
       },
       "id": 10,
       "options": {
@@ -1066,7 +1398,7 @@
           "sort": "none"
         }
       },
-      "pluginVersion": "12.1.1",
+      "pluginVersion": "13.3.2",
       "targets": [
         {
           "datasource": {
@@ -1075,7 +1407,7 @@
           },
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT \n    date AS time,\n    tpms_pressure_fl AS \"FL\",\n    tpms_pressure_fr AS \"FR\",\n    tpms_pressure_rl AS \"RL\",\n    tpms_pressure_rr AS \"RR\"\nFROM positions\nWHERE car_id = 1 \n  AND tpms_pressure_fl IS NOT NULL\n  AND $__timeFilter(date)\nORDER BY date;",
+          "rawSql": "SELECT\n    date_trunc('hour', date) AS time,\n    AVG(tpms_pressure_fl) AS \"FL\",\n    AVG(tpms_pressure_fr) AS \"FR\",\n    AVG(tpms_pressure_rl) AS \"RL\",\n    AVG(tpms_pressure_rr) AS \"RR\"\nFROM positions\nWHERE car_id = $car_id\n  AND tpms_pressure_fl IS NOT NULL\n  AND $__timeFilter(date)\nGROUP BY 1\nORDER BY 1;",
           "refId": "A"
         }
       ],
@@ -1087,6 +1419,7 @@
         "type": "grafana-postgresql-datasource",
         "uid": "PC98BA2F4D77E1A42"
       },
+      "description": "Consommation Wh/km calculée sur les trajets (> 5 km) de chaque période. Ligne orange = conso typique 189 Wh/km (100 % d'efficacité).",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1096,7 +1429,7 @@
             "axisBorderShow": false,
             "axisCenteredZero": false,
             "axisColorMode": "text",
-            "axisLabel": "Consommation (wH/km)",
+            "axisLabel": "Consommation (Wh/km)",
             "axisPlacement": "auto",
             "barAlignment": 0,
             "barWidthFactor": 0.6,
@@ -1116,13 +1449,14 @@
               "type": "linear"
             },
             "showPoints": "auto",
+            "showValues": false,
             "spanNulls": false,
             "stacking": {
               "group": "A",
               "mode": "none"
             },
             "thresholdsStyle": {
-              "mode": "off"
+              "mode": "dashed"
             }
           },
           "mappings": [],
@@ -1132,6 +1466,10 @@
               {
                 "color": "green",
                 "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 189
               }
             ]
           }
@@ -1173,7 +1511,7 @@
         "h": 7,
         "w": 16,
         "x": 0,
-        "y": 27
+        "y": 34
       },
       "id": 4,
       "options": {
@@ -1192,7 +1530,7 @@
           "sort": "none"
         }
       },
-      "pluginVersion": "12.1.1",
+      "pluginVersion": "13.3.2",
       "targets": [
         {
           "datasource": {
@@ -1201,7 +1539,7 @@
           },
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT \n    date_trunc('day', d.start_date) AS time,\n    tm.type,\n    AVG(\n        CASE \n            WHEN d.start_ideal_range_km IS NOT NULL \n                 AND d.end_ideal_range_km IS NOT NULL \n                 AND d.distance > 0\n                 AND d.start_ideal_range_km > d.end_ideal_range_km\n            THEN (d.start_ideal_range_km - d.end_ideal_range_km) * 162 / d.distance\n            ELSE NULL\n        END\n    ) AS consumption_wh_km\nFROM drives d\nJOIN tire_sets ts ON \n    d.car_id = ts.car_id AND\n    d.start_date >= ts.date_start AND \n    (d.start_date <= ts.date_end OR ts.date_end IS NULL)\nJOIN tire_models tm ON ts.tire_model_id = tm.id\nWHERE d.car_id = 1 \n  AND d.distance > 1\n  AND $__timeFilter(d.start_date)\nGROUP BY 1, 2\nHAVING AVG(\n    CASE \n        WHEN d.start_ideal_range_km IS NOT NULL \n             AND d.end_ideal_range_km IS NOT NULL \n             AND d.distance > 0\n             AND d.start_ideal_range_km > d.end_ideal_range_km\n        THEN (d.start_ideal_range_km - d.end_ideal_range_km) * 162 / d.distance\n        ELSE NULL\n    END\n) > 0\nORDER BY 1;",
+          "rawSql": "SELECT\n    date_trunc('day', d.start_date) AS time,\n    tm.type,\n    AVG(\n        CASE\n            WHEN d.start_ideal_range_km IS NOT NULL\n                 AND d.end_ideal_range_km IS NOT NULL\n                 AND d.distance > 0\n                 AND d.start_ideal_range_km > d.end_ideal_range_km\n            THEN (d.start_ideal_range_km - d.end_ideal_range_km) * 162 / d.distance\n            ELSE NULL\n        END\n    ) AS consumption_wh_km\nFROM drives d\nJOIN tire_periods tp ON\n    d.car_id = tp.car_id AND\n    d.start_date >= tp.date_start AND\n    (d.start_date < tp.date_end OR tp.date_end IS NULL)\nJOIN physical_tire_sets pts ON tp.physical_set_id = pts.id\nJOIN tire_models tm ON pts.tire_model_id = tm.id\nWHERE d.car_id = $car_id\n  AND d.distance > 1\n  AND $__timeFilter(d.start_date)\nGROUP BY 1, 2\nHAVING AVG(\n    CASE\n        WHEN d.start_ideal_range_km IS NOT NULL\n             AND d.end_ideal_range_km IS NOT NULL\n             AND d.distance > 0\n             AND d.start_ideal_range_km > d.end_ideal_range_km\n        THEN (d.start_ideal_range_km - d.end_ideal_range_km) * 162 / d.distance\n        ELSE NULL\n    END\n) > 0\nORDER BY 1;",
           "refId": "A"
         }
       ],
@@ -1216,6 +1554,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
+            "fixedColor": "#73BF69",
             "mode": "palette-classic"
           },
           "custom": {
@@ -1233,7 +1572,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 27
+        "y": 34
       },
       "id": 24,
       "options": {
@@ -1254,13 +1593,14 @@
           "fields": "",
           "values": false
         },
+        "sort": "desc",
         "tooltip": {
           "hideZeros": false,
           "mode": "single",
           "sort": "none"
         }
       },
-      "pluginVersion": "12.1.1",
+      "pluginVersion": "13.3.2",
       "targets": [
         {
           "datasource": {
@@ -1269,7 +1609,7 @@
           },
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT \n    CASE \n        WHEN type = 'Summer' THEN 'Été'\n        WHEN type = 'Winter' THEN 'Hiver'\n        ELSE type\n    END as metric,\n    SUM(kilometers) as value\nFROM tire_sets_with_stats\nGROUP BY type;",
+          "rawSql": "SELECT\n    CASE\n        WHEN type = 'Summer' THEN 'Été'\n        WHEN type = 'Winter' THEN 'Hiver'\n        ELSE COALESCE(type, 'Inconnu')\n    END AS metric,\n    SUM(kilometers) AS value\nFROM tire_periods_with_stats\nWHERE car_id = $car_id\nGROUP BY type;",
           "refId": "A"
         }
       ],
@@ -1290,7 +1630,7 @@
             "axisBorderShow": false,
             "axisCenteredZero": false,
             "axisColorMode": "text",
-            "axisLabel": "Consommation (wH/km)",
+            "axisLabel": "Consommation (Wh/km)",
             "axisPlacement": "auto",
             "barAlignment": 0,
             "barWidthFactor": 0.6,
@@ -1310,6 +1650,7 @@
               "type": "linear"
             },
             "showPoints": "never",
+            "showValues": false,
             "spanNulls": false,
             "stacking": {
               "group": "A",
@@ -1367,7 +1708,7 @@
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 34
+        "y": 41
       },
       "id": 14,
       "options": {
@@ -1385,7 +1726,7 @@
           "sort": "none"
         }
       },
-      "pluginVersion": "12.1.1",
+      "pluginVersion": "13.3.2",
       "targets": [
         {
           "datasource": {
@@ -1394,33 +1735,66 @@
           },
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT \n    ts.date_start AS time,\n    tm.type,\n    tss.consumption_wh_km\nFROM tire_sets ts\nJOIN tire_models tm ON ts.tire_model_id = tm.id\nLEFT JOIN tire_set_statistics tss ON ts.id = tss.tire_set_id\nWHERE ts.car_id = 1\n  AND tss.consumption_wh_km IS NOT NULL\nORDER BY ts.date_start;",
+          "rawSql": "SELECT\n    tp.date_start AS time,\n    tm.type,\n    tss.consumption_wh_km\nFROM tire_periods tp\nJOIN physical_tire_sets pts ON tp.physical_set_id = pts.id\nJOIN tire_models tm ON pts.tire_model_id = tm.id\nLEFT JOIN tire_set_statistics tss ON tp.id = tss.tire_period_id\nWHERE tp.car_id = $car_id\n  AND tss.consumption_wh_km IS NOT NULL\nORDER BY tp.date_start;",
           "refId": "A"
         }
       ],
-      "title": "📊 Comparaison historique par set (données réelles TeslaFi)",
+      "title": "📊 Comparaison historique par set",
       "type": "timeseries"
     }
   ],
   "preload": false,
   "refresh": "5m",
-  "schemaVersion": 41,
+  "schemaVersion": 42,
   "tags": [
     "teslamate",
     "tires",
     "maintenance",
-    "Tesla"
+    "Tesla",
+    "tesla"
   ],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "current": {
+          "selected": true,
+          "text": "Falcon Jack",
+          "value": "1"
+        },
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "PC98BA2F4D77E1A42"
+        },
+        "definition": "SELECT id as __value, COALESCE(name, CONCAT('VIN ', vin)) as __text FROM cars ORDER BY display_priority ASC, name ASC",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Véhicule",
+        "multi": false,
+        "name": "car_id",
+        "options": [
+          {
+            "selected": true,
+            "text": "Falcon Jack",
+            "value": "1"
+          }
+        ],
+        "query": "SELECT id as __value, COALESCE(name, CONCAT('VIN ', vin)) as __text FROM cars ORDER BY display_priority ASC, name ASC",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query"
+      }
+    ]
   },
   "time": {
     "from": "now-1y",
     "to": "now"
   },
   "timepicker": {},
-  "timezone": "",
+  "timezone": "browser",
   "title": "Gestion des Pneus V2",
   "uid": "tire_management_optimized",
-  "version": 17
+  "version": 23,
+  "weekStart": ""
 }
